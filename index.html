@@ -620,7 +620,11 @@ window.addEventListener('online',()=>{if(U&&U.uid!=='local')pushCloud();flushQ()
 window.addEventListener('offline',()=>{if(U&&V.tab==='me')rMe()});
 
 /* ---------- start ---------- */
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  const hadSW=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!rl){rl=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+}
 const saved=lj('pfm_user');
 if(saved)setUser(saved);else showAuth();
 loadFB();
