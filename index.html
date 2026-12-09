@@ -117,6 +117,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .nr{display:flex;gap:8px;margin-bottom:10px}.nr .note{margin:0;flex:1;min-width:0}
 .accb{display:flex;align-items:center;gap:6px;background:var(--c);border-radius:12px;padding:0 12px;max-width:42%;font-size:13px;color:var(--t)}
 .accb svg{width:18px;height:18px;color:var(--y)}.accb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg.s4{width:100%}.seg.s4 button{font-size:13px;padding:9px 2px;white-space:nowrap}
 </style>
 
 </head>
@@ -354,8 +355,8 @@ function donut(items,tot){
 
 function rLap(){
   const ms=V.cur.slice(0,7),P=txs().filter(t=>t.date.slice(0,7)===ms),e=sumOf(P,'exp'),i=sumOf(P,'inc'),b=D.budget,left=b-e,p=b?Math.min(e/b,1):0,over=b&&e>b;
-  $('#view').innerHTML=`<div class="hd"><div class="bar" style="justify-content:center;margin:0"><div class="seg">${[['ana','Analisis'],['rek','Rekening'],['utang','Utang']].map(([k,l])=>`<button data-a="rep" data-v="${k}" class="${V.rep===k?'on':''}">${l}</button>`).join('')}</div></div></div>`+
-  (V.rep==='utang'?rDebt():V.rep==='ana'?`<button class="card" data-a="goh"><h4>Statistik Bulanan - ${MN[parse(V.cur).getMonth()]} ${parse(V.cur).getFullYear()}</h4><div class="g3"><div><small>Pengeluaran</small><b>${nf(e)}</b></div><div><small>Pemasukan</small><b>${nf(i)}</b></div><div><small>Saldo</small><b>${nf(i-e)}</b></div></div></button>
+  $('#view').innerHTML=`<div class="hd"><div class="bar" style="justify-content:center;margin:0"><div class="seg s4">${[['ana','Analisis'],['rek','Rekening'],['utang','Utang'],['buku','Buku Kas']].map(([k,l])=>`<button data-a="rep" data-v="${k}" class="${V.rep===k?'on':''}">${l}</button>`).join('')}</div></div></div>`+
+  (V.rep==='buku'?rBuku():V.rep==='utang'?rDebt():V.rep==='ana'?`<button class="card" data-a="goh"><h4>Statistik Bulanan - ${MN[parse(V.cur).getMonth()]} ${parse(V.cur).getFullYear()}</h4><div class="g3"><div><small>Pengeluaran</small><b>${nf(e)}</b></div><div><small>Pemasukan</small><b>${nf(i)}</b></div><div><small>Saldo</small><b>${nf(i-e)}</b></div></div></button>
   <button class="card" data-a="budget"><h4>Anggaran Bulanan</h4><div style="display:flex;align-items:center;gap:14px"><div style="flex:1;font-size:15px"><div style="display:flex;justify-content:space-between;color:var(--g);margin-bottom:8px"><span>Anggaran :</span><span style="color:#fff">${nf(b)}</span></div><div style="display:flex;justify-content:space-between;color:var(--g);margin-bottom:8px"><span>Pengeluaran :</span><span style="color:#fff">${nf(e)}</span></div><div style="display:flex;justify-content:space-between;color:var(--g);border-top:1px dashed rgba(255,255,255,.28);padding-top:8px"><span>Tersisa :</span><span style="color:${left<0?'var(--r)':'#fff'}">${nf(left)}</span></div></div>
   <svg viewBox="0 0 100 100" style="width:96px;height:96px;flex:none"><circle cx="50" cy="50" r="42" stroke="#2c2c2c" stroke-width="7"/><circle cx="50" cy="50" r="42" stroke="${over?'#FF6B6B':'#FFD84D'}" stroke-width="7" stroke-dasharray="${p*264} 264" transform="rotate(-90 50 50)"/><text x="50" y="${b?54:48}" text-anchor="middle" fill="#fff" stroke="none" font-size="${b?18:16}">${b?Math.round(e/b*100)+'%':'--'}</text>${b?'':'<text x="50" y="64" text-anchor="middle" fill="#9B9B9B" stroke="none" font-size="10">Pengaturan</text>'}</svg></div></button>`
   :rRek());
@@ -466,6 +467,11 @@ function rRek(){
   return `<div class="card"><small>Total semua rekening</small><b style="display:block;font-size:26px;font-weight:600;margin-top:4px">${nf(tot)}</b></div>`+
   (D.accs.length?'<div class="grp">'+D.accs.map(a=>`<button class="it" data-a="acc" data-id="${a.id}"><span class="cc" style="background:${a.color}26;color:${a.color}">${svg(a.icon)}</span><span class="n">${esc(a.name)}<small>Saldo awal ${nf(a.init||0)}</small></span><span class="a">${nf(bal(a))}</span></button>`).join('')+'</div>':`<p class="empty">Belum ada rekening.<br>Tekan tombol + untuk menambah.</p>`);
 }
+function rBuku(){
+  const all=D.books.map(b=>{const L=b.sid?Object.values((SB[b.sid]||{}).tx||{}):D.tx.filter(t=>t.book===b.id);return{b,i:sumOf(L,'inc'),e:sumOf(L,'exp'),n:L.length}}),tot=all.reduce((s,x)=>s+x.i-x.e,0);
+  return `<div class="card"><small>Total saldo semua buku</small><b style="display:block;font-size:26px;font-weight:600;margin:4px 0">${nf(tot)}</b><small>${all.length} buku kas</small></div><div class="grp">`+
+  all.map(({b,i,e,n})=>`<button class="it" data-a="gobuku" data-id="${b.id}"><span class="cc" style="color:var(--t)">${svg('book')}</span><span class="n">${esc(b.name)}${b.sid?'<span class="tag">Bersama</span>':''}${D.book===b.id?'<span class="tag" style="color:var(--y)">Aktif</span>':''}<small>Masuk ${nf(i)} · Keluar ${nf(e)} · ${n} transaksi</small></span><span class="a" style="color:${i-e<0?'var(--r)':'var(--t)'}">${nf(i-e)}</span></button>`).join('')+'</div>';
+}
 const rdAC=()=>{if($('#acn')){AC.name=$('#acn').value;AC.init=$('#aci').value}};
 function openAcc(a){AC=a?{id:a.id,name:a.name,icon:a.icon,color:a.color,init:nf(a.init||0)}:{id:null,name:'',icon:'wallet',color:COL[5],init:''};accSheet()}
 function accSheet(){
@@ -548,6 +554,7 @@ document.addEventListener('click',e=>{
         D.books=D.books.filter(x=>x.id!==id);tomb(id);if(!D.books.length)D.books.push({id:uid(),name:'Bawaan',desc:'Buku kas pribadi'});if(D.book===id)D.book=D.books[0].id;sv();attachShared();
         Promise.all(del?[db.ref('books/'+bid).remove(),code?db.ref('codes/'+code).remove():0]:[db.ref('books/'+bid+'/members/'+U.uid).remove()]).catch(()=>toast('Gagal menghubungi server'));
         closeSheet();render()});break}
+    case 'gobuku':D.book=id;sv();V.tab='hist';render();break;
     case 'acc':openAcc(D.accs.find(x=>x.id===id));break;
     case 'acic':rdAC();AC.icon=v;accSheet();break;
     case 'accol':rdAC();AC.color=v;accSheet();break;
