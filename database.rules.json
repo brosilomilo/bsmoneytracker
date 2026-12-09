@@ -1,0 +1,43 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('owner').val() === auth.uid) && (!newData.exists() || newData.child('owner').val() === auth.uid)"
+      }
+    },
+    "books": {
+      "$bid": {
+        ".write": "auth != null && !newData.exists() && data.child('meta/owner').val() === auth.uid",
+        "meta": {
+          ".read": "auth != null && root.child('books/' + $bid + '/members/' + auth.uid).exists()",
+          ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)"
+        },
+        "members": {
+          ".read": "auth != null && root.child('books/' + $bid + '/members/' + auth.uid).exists()",
+          "$m": {
+            ".read": "auth != null && auth.uid === $m",
+            ".write": "auth != null && (root.child('books/' + $bid + '/meta/owner').val() === auth.uid || (auth.uid === $m && !newData.exists()))"
+          }
+        },
+        "requests": {
+          ".read": "auth != null && root.child('books/' + $bid + '/members/' + auth.uid).exists()",
+          "$r": {
+            ".read": "auth != null && auth.uid === $r",
+            ".write": "auth != null && (auth.uid === $r || root.child('books/' + $bid + '/meta/owner').val() === auth.uid)"
+          }
+        },
+        "tx": {
+          ".read": "auth != null && root.child('books/' + $bid + '/members/' + auth.uid).exists()",
+          ".write": "auth != null && root.child('books/' + $bid + '/members/' + auth.uid).exists()"
+        }
+      }
+    }
+  }
+}
