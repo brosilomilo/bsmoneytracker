@@ -1,4 +1,4 @@
-const C='pfm-v3',APP=['./','./index.html','./manifest.webmanifest','./icon.svg'],
+const C='pfm-v4',APP=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-maskable-512.png'],
 FB=['app','auth','database'].map(x=>'https://www.gstatic.com/firebasejs/10.12.2/firebase-'+x+'-compat.js');
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(C).then(c=>Promise.allSettled([...APP.map(u=>c.add(u)),...FB.map(u=>c.add(new Request(u,{mode:'no-cors'})))])));
