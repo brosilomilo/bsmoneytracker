@@ -347,7 +347,7 @@ function authErr(e){const m={'auth/invalid-credential':'Email atau kata sandi sa
 function needAuth(){if(auth)return true;$('#ae').textContent='Firebase belum terhubung atau sedang offline. Gunakan mode lokal.';return false}
 
 /* ---------- navigasi & render ---------- */
-function go(t){V.tab=t;render()}
+function go(t){V.tab=t;render();if(window.navSync)navSync()}
 function render(){
   $('#nav').innerHTML=[['hist','Riwayat'],['graf','Grafik'],['fab',''],['lap','Laporan'],['me','Saya']].map(([k,l])=>k==='fab'?`<button class="fab" data-a="fab" aria-label="Tambah"><span>${svg('add')}</span></button>`:`<button data-a="tab" data-v="${k}" class="${V.tab===k?'on':''}">${svg(k)}${l}</button>`).join('');
   ({hist:rHist,graf:rGraf,lap:rLap,me:rMe})[V.tab]();
@@ -434,13 +434,15 @@ function openAdd(t){
   if(!A.cat)A.cat=(D.cats.find(c=>c.type===A.type)||{}).id||'';
   rAdd();$('#add').hidden=false;
 }
+// rekening boleh dipilih di buku pribadi maupun bersama (di buku bersama hanya untuk transaksi milik sendiri)
+const canAcc=()=>{const b=curBook();if(!b.sid)return true;if(!A.id)return true;const o=txs().find(x=>x.id===A.id);return !o||o.by===U.uid};
 function rAdd(){
   const cs=D.cats.filter(c=>c.type===A.type),c0=cat(A.cat),kb=k=>`<button data-a="key" data-k="${k}">${k}</button>`,ob=(k,l)=>`<button class="op" data-a="key" data-k="${k}" aria-label="${l}">${k==='-'?'−':k}</button>`,sh=curBook().sid,ac=D.accs.find(x=>x.id===A.acc);
   $('#add').innerHTML=`<div class="top"><div class="tr"><button data-a="xadd" class="ib" aria-label="Batal">${svg('close')}</button><b style="font-size:17px">${A.id?'Edit Transaksi':'Tambah Transaksi'}</b>${A.id?`<button data-a="deltx" class="ib" aria-label="Hapus">${svg('trash')}</button>`:'<span class="ib" style="visibility:hidden"></span>'}</div>
   <div class="seg">${[['exp','Pengeluaran'],['inc','Pemasukan']].map(([k,l])=>`<button data-a="atype" data-v="${k}" class="${A.type===k?'on':''}">${l}</button>`).join('')}<button data-a="soon">Transfer</button></div></div>
   <div class="grid">${cs.map(c=>`<button class="ci ${A.cat===c.id?'on':''}" data-a="acat" data-id="${c.id}"><span class="cc" style="${A.cat===c.id?'':`background:${c.color}26;color:${c.color}`}">${ico(c.icon)}</span>${esc(c.name)}</button>`).join('')}<button class="ci" data-a="newcat"><span class="cc" style="background:none;border:1.5px dashed var(--c2);color:var(--g)">${svg('add')}</span>Tambah</button></div>
   <div class="pad"><div class="amt"><span class="cc" style="background:${c0.color}26;color:${c0.color}">${ico(c0.icon)}</span><div class="amc"><span id="am"></span><span class="pv" id="pv"></span></div></div>
-  <div class="nr"><input id="an" class="note" maxlength="80" placeholder="Catatan (opsional)" value="${esc(A.note)}">${sh?'':`<button class="accb" data-a="pickacc">${svg(ac?ac.icon:'wallet')}<span>${ac?esc(ac.name):'Rekening'}</span></button>`}</div>
+  <div class="nr"><input id="an" class="note" maxlength="80" placeholder="Catatan (opsional)" value="${esc(A.note)}">${canAcc()?`<button class="accb" data-a="pickacc">${svg(ac?ac.icon:'wallet')}<span>${ac?esc(ac.name):'Rekening'}</span></button>`:''}</div>
   <div class="kp">${kb('7')}${kb('8')}${kb('9')}${ob('÷','Bagi')}
   ${kb('4')}${kb('5')}${kb('6')}${ob('×','Kali')}
   ${kb('1')}${kb('2')}${kb('3')}${ob('-','Kurang')}
@@ -521,7 +523,7 @@ function saveTx(){
   if(!(v>0))return toast('Masukkan nominal lebih dari 0');
   if(!c&&!(old&&old.cat===A.cat))return toast('Pilih kategori dulu');
   const t={id:A.id||uid(),type:A.type,amt:v,cat:A.cat,date:A.date,note:A.note.trim()};
-  if(bk.sid)sbPut(bk.sid,t.id,{...(old||{}),...t,...(c?{cn:c.name,ci:c.icon,cc:c.color}:{}),by:old?old.by:U.uid,bn:old?old.bn:U.name,ts:Date.now()});
+  if(bk.sid)sbPut(bk.sid,t.id,{...(old||{}),...t,...(canAcc()?{acc:A.acc||''}:{}),...(c?{cn:c.name,ci:c.icon,cc:c.color}:{}),by:old?old.by:U.uid,bn:old?old.bn:U.name,ts:Date.now()});
   else{t.book=bk.id;if(A.acc)t.acc=A.acc;D.tx=A.id?D.tx.map(x=>x.id===A.id?t:x):[...D.tx,t];sv()}
   if(!inP(t))V.cur=t.date;
   $('#add').hidden=true;render();toast(A.id?'Perubahan disimpan':'Transaksi disimpan');
@@ -557,7 +559,7 @@ function bkDetail(id){
 const reqN=()=>D.books.reduce((n,b)=>{const m=b.sid&&SB[b.sid];return n+(m&&m.meta&&m.meta.owner===U.uid?Object.keys(m.req||{}).length:0)},0);
 const AK=['wallet','debt','coin','briefcase','store','chart'];
 function rRek(){
-  const bal=a=>(a.init||0)+D.tx.filter(t=>t.acc===a.id).reduce((s,t)=>s+(t.type==='inc'?t.amt:-t.amt),0),tot=D.accs.reduce((s,a)=>s+bal(a),0);
+  const bal=a=>(a.init||0)+accTx().filter(t=>t.acc===a.id).reduce((s,t)=>s+(t.type==='inc'?t.amt:-t.amt),0),tot=D.accs.reduce((s,a)=>s+bal(a),0);
   return `<div class="card"><small>Total semua rekening</small><b style="display:block;font-size:26px;font-weight:600;margin-top:4px">${nf(tot)}</b></div>`+
   (D.accs.length?'<div class="grp">'+D.accs.map(a=>`<button class="it" data-a="acc" data-id="${a.id}"><span class="cc" style="background:${a.color}26;color:${a.color}">${svg(a.icon)}</span><span class="n">${esc(a.name)}<small>Saldo awal ${nf(a.init||0)}</small></span><span class="a">${nf(bal(a))}</span></button>`).join('')+'</div>':`<p class="empty">Belum ada rekening.<br>Tekan tombol + untuk menambah.</p>`);
 }
@@ -567,6 +569,7 @@ function rBuku(){
   all.map(({b,i,e,n})=>`<button class="it" data-a="gobuku" data-id="${b.id}"><span class="cc" style="color:var(--t)">${svg('book')}</span><span class="n">${esc(b.name)}${b.sid?'<span class="tag">Bersama</span>':''}${D.book===b.id?'<span class="tag" style="color:var(--y)">Aktif</span>':''}<small>Masuk ${nf(i)} · Keluar ${nf(e)} · ${n} transaksi</small></span><span class="a" style="color:${i-e<0?'var(--r)':'var(--t)'}">${nf(i-e)}</span></button>`).join('')+'</div>';
 }
 const rdAC=()=>{if($('#acn')){AC.name=$('#acn').value;AC.init=$('#aci').value}};
+const accTx=()=>[...D.tx,...D.books.filter(b=>b.sid).flatMap(b=>Object.values((SB[b.sid]||{}).tx||{}).filter(t=>t.by===U.uid))];
 function openAcc(a){AC=a?{id:a.id,name:a.name,icon:a.icon,color:a.color,init:nf(a.init||0)}:{id:null,name:'',icon:'wallet',color:COL[5],init:''};accSheet()}
 function accSheet(){
   sheet(`<h3>${AC.id?'Edit':'Tambah'} Rekening</h3><input id="acn" class="in" maxlength="24" placeholder="Nama rekening (mis. BCA, Dana, Tunai)" value="${esc(AC.name)}"><input id="aci" data-n class="in" inputmode="numeric" placeholder="Saldo awal" value="${esc(AC.init)}">
@@ -731,6 +734,31 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.th){const c=PFMTheme.get();c[t.dataset.th]=t.value;PFMTheme.set(c);const h=$('#th'+t.dataset.th);if(h)h.textContent=t.value.toUpperCase();document.querySelectorAll('.thp button').forEach(x=>x.classList.toggle('on',sameT({bg:x.dataset.bg,ac:x.dataset.ac},c)));return}if(t.id==='an')A.note=t.value;if(t.dataset.n!==undefined){const d=t.value.replace(/\D/g,'').replace(/^0+/,'');t.value=d.replace(/\B(?=(\d{3})+(?!\d))/g,'.')}});
 window.addEventListener('online',()=>{if(U&&U.uid!=='local')pushCloud();flushQ();if(U&&V.tab==='me')rMe()});
 window.addEventListener('offline',()=>{if(U&&V.tab==='me')rMe()});
+
+/* ---------- tombol kembali (HP) ---------- */
+// Setiap lapisan (layar tambah, sheet, tab selain Riwayat) memakai satu entri riwayat browser,
+// jadi tombol kembali menutup lapisan teratas, bukan keluar dari aplikasi.
+(function(){
+  const ST=[];let skip=0,exitUntil=0;
+  const vis={add:()=>!$('#add').hidden,sh:()=>!$('#sh').hidden,tab:()=>!!(V&&V.tab&&V.tab!=='hist'&&!$('#app').hidden)};
+  const close={add:()=>{$('#add').hidden=true},sh:()=>closeSheet(),tab:()=>go('hist')};
+  window.navSync=function(){
+    ['tab','add','sh'].forEach(n=>{
+      const v=vis[n](),i=ST.indexOf(n);
+      if(v&&i<0){ST.push(n);history.pushState({l:n},'')}
+      else if(!v&&i>=0){ST.splice(i,1);skip++;history.back()}
+    });
+  };
+  try{history.replaceState({base:1},'');history.pushState({guard:1},'')}catch(e){}
+  window.addEventListener('popstate',()=>{
+    if(skip>0){skip--;return}
+    if(ST.length){const n=ST.pop();close[n]();navSync();return}
+    if(Date.now()<exitUntil){skip=0;history.back();return}
+    exitUntil=Date.now()+2000;toast('Tekan sekali lagi untuk keluar');history.pushState({guard:1},'');
+  });
+  const mo=new MutationObserver(()=>navSync());
+  ['#add','#sh'].forEach(q=>mo.observe($(q),{attributes:true,attributeFilter:['hidden']}));
+})();
 
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
