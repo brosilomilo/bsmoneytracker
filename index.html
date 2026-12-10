@@ -658,19 +658,20 @@ function rMe(){
 /* ---------- tambah / edit transaksi ---------- */
 const dlab=d=>d===today()?'Hari ini':parse(d).getDate()+' '+MN[parse(d).getMonth()];
 const fmtE=e=>e?e.replace(/\d+(\.\d*)?/g,m=>{const[a,b]=m.split('.');return a.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(b!==undefined?','+b:'')}).replace(/-/g,'−').replace(/([\d,])([+−×÷])/g,'$1 $2 '):'0';
+const catsOf=ty=>D.cats.map((c,i)=>[c,i]).filter(([c])=>c.type===ty).sort((a,b)=>(b[0].lu||0)-(a[0].lu||0)||a[1]-b[1]).map(x=>x[0]);
 function openAdd(t){
   A=t?{id:t.id,type:t.type,cat:t.cat,expr:String(t.amt),date:t.date,note:t.note||'',acc:t.acc||''}:{id:null,type:'exp',cat:'',expr:'',date:V.mode==='day'?V.cur:today(),note:'',acc:''};
-  if(!A.cat)A.cat=(D.cats.find(c=>c.type===A.type)||{}).id||'';
+  if(!A.cat)A.cat=(catsOf(A.type)[0]||{}).id||'';
   rAdd();$('#add').hidden=false;
 }
 const canAcc=()=>{const b=curBook();if(!b.sid)return true;if(!A.id)return true;const o=txs().find(x=>x.id===A.id);return !o||o.by===U.uid};
 function rAdd(){
-  const cs=D.cats.filter(c=>c.type===A.type),c0=cat(A.cat),kb=k=>`<button data-a="key" data-k="${k}">${k}</button>`,ob=(k,l)=>`<button class="op" data-a="key" data-k="${k}" aria-label="${l}">${k==='-'?'−':k}</button>`,ac=D.accs.find(x=>x.id===A.acc);
+  const cs=catsOf(A.type),c0=cat(A.cat),kb=k=>`<button data-a="key" data-k="${k}">${k}</button>`,ob=(k,l)=>`<button class="op" data-a="key" data-k="${k}" aria-label="${l}">${k==='-'?'−':k}</button>`,ac=D.accs.find(x=>x.id===A.acc);
   $('#add').innerHTML=`<div class="top"><div class="tr"><button data-a="xadd" class="ib" aria-label="Batal">${svg('close')}</button><b style="font-size:17px">${A.id?'Edit Transaksi':'Tambah Transaksi'}</b>${A.id?`<button data-a="deltx" class="ib" aria-label="Hapus">${svg('trash')}</button>`:'<span class="ib" style="visibility:hidden"></span>'}</div>
   <div class="seg">${[['exp','Pengeluaran'],['inc','Pemasukan']].map(([k,l])=>`<button data-a="atype" data-v="${k}" class="${A.type===k?'on':''}">${l}</button>`).join('')}<button data-a="soon">Transfer</button></div></div>
   <div class="grid">${cs.map(c=>`<button class="ci ${A.cat===c.id?'on':''}" data-a="acat" data-id="${c.id}"><span class="cc" style="${A.cat===c.id?'':`background:${c.color}26;color:${c.color}`}">${ico(c.icon)}</span>${esc(c.name)}</button>`).join('')}<button class="ci" data-a="newcat"><span class="cc" style="background:none;border:1.5px dashed var(--c2);color:var(--g)">${svg('add')}</span>Tambah</button></div>
   <div class="pad"><div class="amt"><span class="cc" style="background:${c0.color}26;color:${c0.color}">${ico(c0.icon)}</span><div class="amc"><span id="am"></span><span class="pv" id="pv"></span></div></div>
-  <div class="nr"><input id="an" class="note" maxlength="80" placeholder="Catatan (opsional)" value="${esc(A.note)}">${canAcc()?`<button class="accb" data-a="pickacc">${svg(ac?ac.icon:'wallet')}<span>${ac?esc(ac.name):'Rekening'}</span></button>`:''}</div>
+  <div class="nr"><input id="an" class="note" maxlength="80" placeholder="Catatan (opsional)" value="${esc(A.note)}">${canAcc()?`<button class="accb" data-a="pickacc">${svg(ac?ac.icon:'wallet')}<span>${ac?esc(ac.name):'Pilih rekening'}</span></button>`:''}</div>
   <div class="kp">${kb('7')}${kb('8')}${kb('9')}${ob('÷','Bagi')}
   ${kb('4')}${kb('5')}${kb('6')}${ob('×','Kali')}
   ${kb('1')}${kb('2')}${kb('3')}${ob('-','Kurang')}
@@ -749,8 +750,10 @@ function saveTx(){
   const cr=calc(A.expr);if(cr!==cr)return toast('Tidak bisa dibagi nol');const v=cr===null?0:r2(cr),bk=curBook(),old=A.id?txs().find(x=>x.id===A.id):null,c=D.cats.find(x=>x.id===A.cat);
   if(!(v>0))return toast('Masukkan nominal lebih dari 0');
   if(!c&&!(old&&old.cat===A.cat))return toast('Pilih kategori dulu');
-  const t={id:A.id||uid(),type:A.type,amt:v,cat:A.cat,date:A.date,note:A.note.trim(),ts:Date.now()};
-  if(bk.sid)sbPut(bk.sid,t.id,{...(old||{}),...t,...(canAcc()?{acc:A.acc||''}:{}),...(c?{cn:c.name,ci:c.icon,cc:c.color}:{}),by:old?old.by:U.uid,bn:old?old.bn:U.name});
+  if(canAcc()&&!A.acc&&!(old&&!old.acc)){toast('Pilih rekening dulu');if(!D.accs.length||!A.acc)sheetAcc();return}
+  if(c){c.lu=Date.now()}
+  const t={id:A.id||uid(),type:A.type,amt:v,cat:A.cat,date:A.date,note:A.note.trim(),ts:old?(old.ts||0):Date.now()};
+  if(bk.sid)sbPut(bk.sid,t.id,{...(old||{}),...t,...(canAcc()?{acc:A.acc||(old&&old.acc)||''}:{}),...(c?{cn:c.name,ci:c.icon,cc:c.color}:{}),by:old?old.by:U.uid,bn:old?old.bn:U.name}),sv();
   else{t.book=bk.id;if(A.acc)t.acc=A.acc;D.tx=A.id?D.tx.map(x=>x.id===A.id?t:x):[t,...D.tx];sv()}
   if(!inP(t))V.cur=t.date;
   $('#add').hidden=true;render();toast(A.id?'Perubahan disimpan':'Transaksi disimpan');
@@ -797,6 +800,9 @@ function rBuku(){
 }
 const rdAC=()=>{if($('#acn')){AC.name=$('#acn').value;AC.init=$('#aci').value}};
 const accTx=()=>[...D.tx,...D.books.filter(b=>b.sid).flatMap(b=>Object.values((SB[b.sid]||{}).tx||{}).filter(t=>t.by===U.uid))];
+function sheetAcc(){
+  sheet(`<h3>Pilih Rekening</h3>`+D.accs.map(x=>`<button class="bk" style="width:100%;text-align:left" data-a="setacc" data-id="${x.id}"><span class="cc" style="background:${x.color}26;color:${x.color}">${svg(x.icon)}</span><span class="n"><b>${esc(x.name)}</b></span>${(A.acc||'')===x.id?svg('check'):''}</button>`).join('')+(D.accs.length?'':'<p class="empty" style="padding:20px">Belum ada rekening.<br>Buat satu dulu supaya transaksi bisa disimpan.</p>')+`<button class="btn y" data-a="addacc" style="margin-top:8px">${svg('add')}Tambah Rekening</button>`,'acc');
+}
 function openAcc(a){AC=a?{id:a.id,name:a.name,icon:a.icon,color:a.color,init:nf(a.init||0)}:{id:null,name:'',icon:'wallet',color:COL[5],init:''};accSheet()}
 function accSheet(){
   sheet(`<h3>${AC.id?'Edit':'Tambah'} Rekening</h3><input id="acn" class="in" maxlength="24" placeholder="Nama rekening (mis. BCA, Dana, Tunai)" value="${esc(AC.name)}"><input id="aci" data-n class="in" inputmode="numeric" placeholder="Saldo awal" value="${esc(AC.init)}">
@@ -855,7 +861,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'tab':go(v);break;
     case 'xadd':$('#add').hidden=true;break;
-    case 'atype':A.type=v;if(cat(A.cat).type!==v&&A.cat)A.cat=(D.cats.find(c=>c.type===v)||{}).id||'';else if(!D.cats.some(c=>c.id===A.cat))A.cat=(D.cats.find(c=>c.type===v)||{}).id||'';rAdd();break;
+    case 'atype':A.type=v;if(cat(A.cat).type!==v&&A.cat)A.cat=(catsOf(v)[0]||{}).id||'';else if(!D.cats.some(c=>c.id===A.cat))A.cat=(catsOf(v)[0]||{}).id||'';rAdd();break;
     case 'acat':A.cat=id;rAdd();break;
     case 'key':key(b.dataset.k);break;
     case 'soon':toast('Transfer antar rekening belum tersedia');break;
@@ -916,9 +922,10 @@ document.addEventListener('click',e=>{
     case 'accol':rdAC();AC.color=v;accSheet();break;
     case 'saveacc':{rdAC();const n=AC.name.trim();if(!n){$('#ace').textContent='Nama rekening wajib diisi.';break}
       const o={id:AC.id||uid(),name:n,icon:AC.icon,color:AC.color,init:parseInt(String(AC.init).replace(/\D/g,''),10)||0};
-      D.accs=AC.id?D.accs.map(x=>x.id===o.id?o:x):[...D.accs,o];sv();closeSheet();render();break}
+      D.accs=AC.id?D.accs.map(x=>x.id===o.id?o:x):[...D.accs,o];sv();closeSheet();render();if(!AC.id&&A&&!$('#add').hidden){A.acc=o.id;rAdd()}break}
     case 'delacc':cf('Hapus rekening ini? Transaksi tetap tersimpan.','Hapus',()=>{D.accs=D.accs.filter(x=>x.id!==AC.id);tomb(AC.id);sv();closeSheet();render()});break;
-    case 'pickacc':sheet(`<h3>Pilih Rekening</h3>`+[{id:'',name:'Tanpa rekening',icon:'tag',color:'#9B9B9B'},...D.accs].map(x=>`<button class="bk" style="width:100%;text-align:left" data-a="setacc" data-id="${x.id}"><span class="cc" style="background:${x.color}26;color:${x.color}">${svg(x.icon)}</span><span class="n"><b>${esc(x.name)}</b></span>${(A.acc||'')===x.id?svg('check'):''}</button>`).join('')+(D.accs.length?'':'<p class="empty" style="padding:20px">Belum ada rekening. Tambahkan di Laporan, tab Rekening.</p>'),'acc');break;
+    case 'pickacc':sheetAcc();break;
+    case 'addacc':openAcc();break;
     case 'setacc':A.acc=id;closeSheet();rAdd();break;
     case 'pickbook':D.book=id;sv();closeSheet();render();break;
     case 'newcat':case 'newcat2':CT={name:'',icon:'tag',color:COL[5],type:a==='newcat'?A.type:'exp',from:a};catSheet();break;
@@ -928,7 +935,7 @@ document.addEventListener('click',e=>{
     case 'savecat':{rdC();const n=CT.name.trim();
       if(!n){$('#ce').textContent='Nama kategori wajib diisi.';break}
       if(D.cats.some(c=>c.type===CT.type&&c.name.toLowerCase()===n.toLowerCase())){$('#ce').textContent='Kategori itu sudah ada.';break}
-      const nc={id:uid(),name:n,icon:CT.icon,color:CT.color,type:CT.type};D.cats.push(nc);sv();
+      const nc={id:uid(),name:n,icon:CT.icon,color:CT.color,type:CT.type,lu:Date.now()};D.cats.push(nc);sv();
       if(CT.from==='newcat'){A.type=nc.type;A.cat=nc.id;closeSheet();rAdd()}else catsSheet();
       toast('Kategori ditambahkan');break}
     case 'delcat':{const n=D.tx.filter(t=>t.cat===id).length;cf(`Hapus kategori "${esc(cat(id).name)}"?${n?` ${n} transaksi akan tampil sebagai "Tanpa kategori".`:''}`,'Hapus',()=>{D.cats=D.cats.filter(c=>c.id!==id);tomb(id);sv();catsSheet();render()});break}
