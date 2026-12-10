@@ -56,6 +56,12 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .sw-fg{position:relative;z-index:2;background:var(--s);width:100%;border-top:0;transition:transform .2s var(--e);touch-action:pan-y}
 .sw-fg.drag{transition:none}
 
+.tsal{margin:12px 14px 0;width:calc(100% - 28px);background:var(--s);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px;text-align:left}
+.tsal .cc{flex:none}.tsal>span:nth-child(2){flex:1;min-width:0}
+.tsal small{display:block;color:var(--g);font-size:12.5px}
+.tsal b{display:block;font-size:clamp(22px,7vw,28px);font-weight:600;line-height:1.2;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsal>svg{width:20px;height:20px;color:var(--g);flex:none}
+
 /* Due-date alert banner */
 .due-bn{margin:12px 14px 0;background:color-mix(in srgb,var(--w) 15%,var(--s));border:1px solid color-mix(in srgb,var(--w) 45%,transparent);border-radius:16px;padding:11px 14px;display:flex;align-items:center;gap:10px}
 .due-bn b{display:block;font-size:13.5px;color:var(--w)}
@@ -432,6 +438,12 @@ function render(){
 }
 const shift=n=>{const d=parse(V.cur);if(V.mode==='day')d.setDate(d.getDate()+n);else{d.setDate(1);d.setMonth(d.getMonth()+n)}V.cur=ymd(d);render()};
 
+const accBal=a=>(a.init||0)+accTx().filter(t=>t.acc===a.id).reduce((s,t)=>s+(t.type==='inc'?t.amt:-t.amt),0);
+const accTotal=()=>(D.accs||[]).reduce((s,a)=>s+accBal(a),0);
+function totalHtml(){
+  const n=(D.accs||[]).length,t=accTotal();
+  return `<button class="tsal" data-a="totrek" aria-label="Lihat rekening"><span class="cc" style="background:color-mix(in srgb,var(--y) 16%,transparent);color:var(--y)">${svg('wallet')}</span><span><small>Total Saldo${n?' · '+n+' rekening':''}</small><b style="color:${t<0?'var(--r)':'var(--t)'}">${n?nf(t):'Belum ada rekening'}</b></span>${svg('chevR')}</button>`;
+}
 function rHist(){
   const P=txs().filter(inP),e=sumOf(P,'exp'),i=sumOf(P,'inc'),d=parse(V.cur),dm=V.mode==='day',gr={};
   P.forEach(t=>(gr[t.date]=gr[t.date]||[]).push(t));
@@ -440,6 +452,7 @@ function rHist(){
   $('#view').innerHTML=`<div class="hd"><div class="bar"><button class="ib" data-a="books" aria-label="Buku kas">${svg('ham')}${reqN()?`<i class="bdg">${reqN()}</i>`:''}</button><b class="ttl">Pengelola Keuangan<small style="display:block;font-weight:400;font-size:12px">${esc(curBook().name)}</small></b><button class="ib" data-a="minical" aria-label="Kalender transaksi">${svg('cal')}</button></div>
   <div class="sm"><div class="box"><button data-a="prev" aria-label="Sebelumnya">${svg('chevL')}</button><label><small>${dm?MN[d.getMonth()]+' '+d.getFullYear():d.getFullYear()}</small><b>${dm?d.getDate():MN[d.getMonth()]}</b><input data-pk type="${dm?'date':'month'}" value="${dm?V.cur:V.cur.slice(0,7)}"></label><button data-a="next" aria-label="Berikutnya">${svg('chevR')}</button></div>
   <div><small>Pengeluaran</small><b>${nf(e)}</b></div><div><small>Pemasukan</small><b>${nf(i)}</b></div><div><small>Saldo</small><b style="color:${i-e<0?'var(--r)':'var(--t)'}">${nf(i-e)}</b></div></div></div>`+
+  totalHtml()+
   dueBannerHtml()+
   (days.map(k=>{
     const L=[...gr[k]].sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -773,7 +786,7 @@ function bkDetail(id){
 const reqN=()=>D.books.reduce((n,b)=>{const m=b.sid&&SB[b.sid];return n+(m&&m.meta&&m.meta.owner===U.uid?Object.keys(m.req||{}).length:0)},0);
 const AK=['wallet','debt','coin','briefcase','store','chart'];
 function rRek(){
-  const bal=a=>(a.init||0)+accTx().filter(t=>t.acc===a.id).reduce((s,t)=>s+(t.type==='inc'?t.amt:-t.amt),0),tot=D.accs.reduce((s,a)=>s+bal(a),0);
+  const bal=accBal,tot=accTotal();
   return `<div class="card"><small>Total semua rekening</small><b style="display:block;font-size:26px;font-weight:600;margin-top:4px">${nf(tot)}</b></div>`+
   (D.accs.length?'<div class="grp">'+D.accs.map(a=>`<button class="it" data-a="acc" data-id="${a.id}"><span class="cc" style="background:${a.color}26;color:${a.color}">${svg(a.icon)}</span><span class="n">${esc(a.name)}<small>Saldo awal ${nf(a.init||0)}</small></span><span class="a">${nf(bal(a))}</span></button>`).join('')+'</div>':`<p class="empty">Belum ada rekening.<br>Tekan tombol + untuk menambah.</p>`);
 }
@@ -923,6 +936,7 @@ document.addEventListener('click',e=>{
     case 'savebg':D.budget=parseInt($('#bg').value.replace(/\D/g,''),10)||0;sv();closeSheet();render();break;
     case 'delbg':D.budget=0;sv();closeSheet();render();break;
     case 'utang':closeSheet();V.rep='utang';go('lap');break;
+    case 'totrek':V.rep='rek';go('lap');break;
     case 'newdebt':openDebt();break;
     case 'debt':openDebt(D.debts.find(x=>x.id===id));break;
     case 'dkind':rdDB();DB.kind=v;debtSheet();break;
