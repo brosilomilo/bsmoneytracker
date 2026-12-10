@@ -169,6 +169,29 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
 .seg.s4{width:100%}.seg.s4 button{font-size:13px;padding:9px 2px;white-space:nowrap}
 </style>
 <script>
+(function(){
+  var shown=false;
+  function esc(t){return String(t).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+  function blank(){var v=document.getElementById('view'),a=document.getElementById('auth');return !((v&&v.textContent.trim())||(a&&!a.hidden&&a.textContent.trim()))}
+  function show(m){
+    if(shown)return;shown=true;
+    var d=document.createElement('div');d.id='fatal';
+    d.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#101010;color:#eee;padding:28px 22px;font:15px/1.5 system-ui,sans-serif;overflow:auto';
+    d.innerHTML='<h2 style="margin:0 0 8px;font-size:20px">Aplikasi gagal tampil</h2><p style="color:#aaa;margin:0 0 14px">Data kamu tidak hilang. Tekan tombol di bawah untuk memuat versi terbaru. Kalau masih gagal, kirim pesan galat ini ke pembuat aplikasi.</p><pre style="white-space:pre-wrap;background:#1d1d1d;border-radius:12px;padding:12px;font-size:12.5px;color:#FFD84D">'+esc(m)+'</pre><button id="fb1" style="display:block;width:100%;padding:14px;border-radius:14px;border:0;background:#FFD84D;color:#111;font:600 15px system-ui;margin-top:14px">Muat ulang bersih</button>';
+    document.body.appendChild(d);
+    document.getElementById('fb1').onclick=function(){
+      var go=function(){location.reload()};
+      Promise.resolve(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}):0)
+        .then(function(){return window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}):0}).then(go,go);
+    };
+  }
+  function check(m){setTimeout(function(){if(blank())show(m)},700)}
+  window.addEventListener('error',function(e){check((e.message||'Galat')+(e.lineno?' (baris '+e.lineno+')':''))});
+  window.addEventListener('unhandledrejection',function(e){check('Galat: '+((e.reason&&e.reason.message)||e.reason||''))});
+  window.addEventListener('load',function(){setTimeout(function(){if(blank())show('Halaman tidak menampilkan isi (kemungkinan berkas lama di cache).')},2500)});
+})();
+</script>
+<script>
 window.PFMTheme=(function(){
 var K='pfm_theme',DEF={bg:'#101010',ac:'#FFD84D'};
 function rgb(h){h=h.replace('#','');var n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]}
@@ -246,8 +269,11 @@ const EM={'🛒':'cart','🍴':'food','🍔':'food','🚌':'bus','📱':'phone',
 const ik=n=>IC[n]?n:(EM[n]||'tag'),ico=n=>svg(ik(n));
 const CK='cart food coffee bus car phone game book school scissors dumbbell people shirt drink health paw wrench home bulb bill box briefcase store laptop gift coin chart plane tag'.split(' ');
 const DC=[['e1','Belanja','cart',0,'exp'],['e2','Makanan','food',1,'exp'],['e3','Transportasi','bus',5,'exp'],['e4','Telepon','phone',6,'exp'],['e5','Hiburan','game',4,'exp'],['e6','Pendidikan','school',8,'exp'],['e7','Kecantikan','scissors',3,'exp'],['e8','Olahraga','dumbbell',7,'exp'],['e9','Sosial','people',5,'exp'],['e10','Pakaian','shirt',3,'exp'],['e11','Mobil','car',6,'exp'],['e12','Minuman','drink',2,'exp'],['e13','Kesehatan','health',2,'exp'],['e14','Peliharaan','paw',1,'exp'],['e15','Perbaikan','wrench',9,'exp'],['e16','Perumahan','home',6,'exp'],['e17','Tagihan','bill',8,'exp'],['e18','Lainnya','box',9,'exp'],['i1','Gaji','briefcase',7,'inc'],['i2','Usaha/Jualan','store',0,'inc'],['i3','Freelance','laptop',5,'inc'],['i4','Bonus','gift',1,'inc'],['i5','Hadiah','gift',3,'inc']].map(([id,name,icon,ci,type])=>({id,name,icon,color:COL[ci],type}));
+const arr=a=>Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]);
 function fixD(d){
-  d.books=Array.isArray(d.books)&&d.books.length?d.books:[{id:'b1',name:'Bawaan',desc:'Buku kas pribadi'}];
+  d.books=arr(d.books).filter(x=>x&&x.id);d.cats=arr(d.cats).filter(x=>x&&x.id);d.tx=arr(d.tx).filter(x=>x&&x.id&&typeof x.date==='string');
+  d.accs=arr(d.accs).filter(x=>x&&x.id);d.debts=arr(d.debts).filter(x=>x&&x.id);d.pend=arr(d.pend).filter(x=>x&&x.id);
+  d.books=d.books.length?d.books:[{id:'b1',name:'Bawaan',desc:'Buku kas pribadi'}];
   d.book=d.book||d.books[0].id;
   d.cats=Array.isArray(d.cats)&&d.cats.length?d.cats:DC.map(x=>({...x}));
   d.tx=Array.isArray(d.tx)?d.tx:[];
@@ -262,7 +288,7 @@ let U=null,D=null,V={tab:'hist',mode:'month',cur:today(),ct:'exp',rep:'ana',calM
 let LS=[],SB={},MEoff=null,DBK=null,NB={k:'p'},AC=null;
 const mergeD=(a,b)=>{
   if((a._epoch||0)!==(b._epoch||0))return (a._epoch||0)>(b._epoch||0)?a:b;
-  const del={...a._del,...b._del},un=k=>{const m={};[...(a[k]||[]),...(b[k]||[])].forEach(i=>{if(i&&i.id&&!del[i.id])m[i.id]=i});return Object.values(m)};
+  const del={...a._del,...b._del},un=k=>{const m={};[...arr(a[k]),...arr(b[k])].forEach(i=>{if(i&&i.id&&!del[i.id])m[i.id]=i});return Object.values(m)};
   return {...b,tx:un('tx'),cats:un('cats'),books:un('books'),debts:un('debts'),accs:un('accs'),pend:un('pend'),_del:del};
 };
 const tomb=id=>{D._del=D._del||{};D._del[id]=Date.now()};
@@ -1070,4 +1096,37 @@ function buildXlsx(ym){
   const s2=xsheet(R,[28,18,18],0);
   const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   return zipStore([
-    {name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/work
+    {name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:X+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Catatan" sheetId="1" r:id="rId1"/><sheet name="Ringkasan" sheetId="2" r:id="rId2"/></sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',data:XSTY},{name:'xl/worksheets/sheet1.xml',data:s1},{name:'xl/worksheets/sheet2.xml',data:s2}
+  ]);
+}
+let XM='';
+function xlSheet(){
+  const L=xlRows(XM),i=L.reduce((a,x)=>a+x.inc,0),e=L.reduce((a,x)=>a+x.exp,0);
+  sheet(`<h3>Ekspor ke Excel</h3><p style="color:var(--g);font-size:13.5px;margin:0 0 12px">Catatan buku <b style="color:var(--t)">${esc(curBook().name)}</b> dijadikan file .xlsx berisi jurnal bulanan (tanggal, keterangan, kategori, rekening, pemasukan, pengeluaran, saldo berjalan) dan lembar ringkasan per kategori dan rekening.</p>
+  <b>Pilih bulan</b><input id="xlm" type="month" value="${XM}" style="margin:8px 0 12px">
+  <div class="card" style="margin:0 0 4px"><small>${L.length} transaksi</small><div style="display:flex;justify-content:space-between;margin-top:6px"><span style="color:var(--ok)">Masuk ${nf(i)}</span><span style="color:var(--r)">Keluar ${nf(e)}</span></div></div>
+  <button class="btn y" data-a="xlgo">${svg('sheet')}Unduh .xlsx</button><button class="btn" data-a="shx">Batal</button>`);
+}
+function dlXlsx(){
+  if(!xlRows(XM).length)return toast('Tidak ada transaksi di bulan itu');
+  const blob=buildXlsx(XM),a=document.createElement('a'),nm=('Catatan_Keuangan_'+curBook().name+'_'+XM).replace(/[^\w\-]+/g,'_')+'.xlsx';
+  a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('File Excel diunduh');
+}
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  const hadSW=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!rl){rl=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+}
+const saved=lj('pfm_user');
+if(saved)setUser(saved);else showAuth();
+loadFB();
+</script>
+</body>
+</html>
